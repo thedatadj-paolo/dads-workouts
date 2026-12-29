@@ -106,16 +106,9 @@ button.btn { font-family:inherit; cursor:pointer; width:100%; }
 .feels { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
 .feels button { min-height:64px; border:2px solid var(--accent); border-radius:14px; background:#fff; color:var(--accent); font:inherit; font-size:1.1rem; font-weight:700; cursor:pointer; }
 .feels button[aria-pressed=true] { background:var(--accent); color:#fff; }
-.done .after .btn { margin-top:12px; }
+.done .send { margin-top:14px; }
 .felt { font-weight:700; } .days .felt.hurt { color:#a8201a; }
-.setup, .mine { margin-top:14px; }
-.mine { display:flex; justify-content:space-between; align-items:center; gap:12px; }
-.mine form { flex:1; display:grid; grid-template-columns:1fr auto; gap:6px 10px; }
-.mine label { grid-column:1/-1; font-weight:700; }
-.mine input { min-width:0; min-height:52px; padding:0 14px; border:2px solid var(--accent); border-radius:12px; font:inherit; color:var(--ink); background:#fff; }
-.mine button { flex:none; min-height:48px; padding:0 16px; border:2px solid var(--line); border-radius:12px; background:#fff; color:var(--accent); font:inherit; font-weight:700; cursor:pointer; }
-.mine button[type=submit] { border-color:var(--accent); background:var(--accent); color:#fff; }
-
+.setup { margin-top:14px; }
 /* Diagram */
 .demo { display:block; width:100%; }
 .demo polyline { fill:none; stroke-linecap:round; stroke-linejoin:round; }

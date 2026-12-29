@@ -77,10 +77,8 @@
   }
 
   function summary() {
-    const notes = History.notes();
     return [`${SITE_TITLE}${plan.name ? `: ${plan.name}` : ""}`, ...(goal ? [`This week: ${History.thisWeek()} of ${goal}`] : []), "", ...keys.map(k => `${titleOf(k)}: ${History.count(k) ? times(History.count(k)) : "not yet"}`), "",
-      ...History.recent().slice(0, 10).map(e => `${e.d.split("-").reverse().join("/")} ${titleOf(e.k)}: ${Object.values(e.did).join(", ")}${e.feel ? ` (${e.feel})` : ""}`),
-      ...(notes.length ? ["", "Seat and weight notes", ...notes.map(([k, v]) => `${k}: ${v}`)] : [])].join("\n");
+      ...History.recent().slice(0, 10).map(e => `${e.d.split("-").reverse().join("/")} ${titleOf(e.k)}: ${Object.values(e.did).join(", ")}${e.feel ? ` (${e.feel})` : ""}`)].join("\n");
   }
 
   function routine(key, w) {
@@ -103,14 +101,6 @@
       <div class="bar"><div><a class="btn" href="#${key}/done">Finish</a></div></div>`;
   }
 
-  // His own seat and weight for one exercise, kept on this phone.
-  const mine = name => {
-    const note = History.note(name);
-    return note ? `<p><strong>My seat and weight:</strong> ${esc(note)}</p><button type="button" data-act="note" data-name="${esc(name)}">Change</button>`
-      : `<button type="button" data-act="note" data-name="${esc(name)}">Add my seat and weight</button>`;
-  };
-  const noteForm = name => `<form data-name="${esc(name)}"><label for="note">My seat and weight</label><input id="note" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="Seat 4, 15 kg" value="${esc(History.note(name))}"><button type="submit">Save</button></form>`;
-
   function exercise(key, w, n, pick) {
     const move = w.exercises[n - 1], opts = move.options || [];
     const at = opts[pick - 1] ? pick - 1 : 0, ex = { ...move, ...opts[at] }, last = n === w.exercises.length;
@@ -123,8 +113,7 @@
       ${opts.length ? `<h2>${esc(ex.name)}</h2>` : ""}${ex.level ? `<p class="level">${esc(ex.level)}</p>` : ""}
       <dl class="dose">${fact("Sets", ex.sets, 1)}${fact("Reps", ex.reps, 1)}${fact("Time", ex.time, 1)}${fact("Weight", ex.weight)}${fact("Rest", ex.rest)}</dl>
       ${ex.setup ? `<p class="setup"><strong>Setup:</strong> ${esc(ex.setup)}</p>` : ""}
-      <div class="mine">${mine(ex.name)}</div>
-      <div class="stage" style="margin-top:14px">${ex.image ? `<img src="${esc(ex.image)}" alt="How to do ${esc(ex.name)}">`
+      <div class="stage" style="margin-top:18px">${ex.image ? `<img src="${esc(ex.image)}" alt="How to do ${esc(ex.name)}">`
         : animated ? `${svg(ex.demo, 0, "Moving diagram of " + ex.name)}<div class="under"><span class="cue"></span><button class="pause" type="button"></button></div>`
         : `<p class="none">No demo for this one yet.</p>`}</div>
       <ol class="steps">${(ex.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol>
@@ -149,7 +138,7 @@
     show(); set(playing);
   }
 
-  const afterFeel = f => f === "Something hurt" ? `<p class="sample">Rest it, and don't do that exercise again until you've talked to family or your doctor.</p><button class="btn plain" type="button" data-act="share">Send to family</button>`
+  const afterFeel = f => f === "Something hurt" ? `<p class="sample">Rest it, and don't do that exercise again until you've talked to family or your doctor.</p>`
     : f ? `<p class="lede">Thanks, saved.</p>` : "";
 
   function done(key, w) {
@@ -160,6 +149,7 @@
         <h2>How did it feel?</h2>
         <div class="feels">${FEELS.map(f => `<button type="button" data-act="feel" data-feel="${f}" aria-pressed="${History.feel(key) === f}">${f}</button>`).join("")}</div>
         <div class="after" aria-live="polite">${afterFeel(History.feel(key))}</div>
+        <button class="btn plain send" type="button" data-act="share">Send to family</button>
         <ul class="did">${did.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
         <p>Next time, try <strong>${esc(titleOf(next))}</strong>.</p><a class="btn" href="#">Back to all workouts</a></div>`
       : `<div class="done"><h1>Nothing ticked yet</h1><p class="lede">Go back and tap what you did, so it gets counted.</p><a class="btn" href="#${key}">Back to ${esc(w.title)}</a><a class="btn plain" href="#">Back to all workouts</a></div>`;
@@ -202,10 +192,6 @@
       app.querySelectorAll("[data-feel]").forEach(x => x.setAttribute("aria-pressed", x.dataset.feel === feel));
       app.querySelector(".after").innerHTML = afterFeel(feel);
     }
-    if (act === "note") {
-      app.querySelector(".mine").innerHTML = noteForm(b.dataset.name);
-      app.querySelector("#note").focus();
-    }
     if (act === "undo") { History.unmark(key, move); route(); }
     if (act === "idea") {
       const on = b.getAttribute("aria-pressed") !== "true";
@@ -222,12 +208,6 @@
         else { await navigator.clipboard.writeText(summary()); b.textContent = "Copied. Paste it in a message"; }
       } catch (err) { if (err.name !== "AbortError") b.textContent = "Couldn't send from this phone"; }
     }
-  });
-  app.addEventListener("submit", e => {
-    e.preventDefault();
-    const name = e.target.dataset.name;
-    History.setNote(name, app.querySelector("#note").value.trim());
-    app.querySelector(".mine").innerHTML = mine(name);
   });
   addEventListener("hashchange", route);
   document.addEventListener("visibilitychange", () => {

@@ -1,15 +1,15 @@
 /* Remembers what Dad did. Saved only in this phone's browser, never sent anywhere.
    One entry per workout per day: { d: "2026-12-29", k: "upper", t: 1798, did: { "Row": "Seated Cable Row" } } */
 const History = (() => {
-  const KEY = "dads-workouts-history", NOTES = "dads-workouts-notes", SEEN = "dads-workouts-plan-seen";
+  const KEY = "dads-workouts-history", SEEN = "dads-workouts-plan-seen";
   let log = [], saving = true;
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (Array.isArray(saved)) log = saved.filter(e => e && e.d && e.k && e.did);
   } catch { /* unreadable or blocked: start empty */ }
 
-  let notes = {}, seen = "";
-  try { notes = JSON.parse(localStorage.getItem(NOTES)) || {}; seen = localStorage.getItem(SEEN) || ""; } catch { /* start empty */ }
+  let seen = "";
+  try { seen = localStorage.getItem(SEEN) || ""; } catch { /* start empty */ }
   const put = (key, value) => { try { localStorage.setItem(key, value); saving = true; } catch { saving = false; } };
 
   const day = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, "0")).join("-");
@@ -21,9 +21,6 @@ const History = (() => {
     today, recent,
     isSaving: () => saving,
     did: key => (today(key) || { did: {} }).did,
-    note: name => notes[name] || "",
-    notes: () => Object.entries(notes),
-    setNote(name, text) { if (text) notes[name] = text; else delete notes[name]; put(NOTES, JSON.stringify(notes)); },
     seen: () => seen,
     setSeen(id) { seen = id; put(SEEN, id); },
     feel: key => (today(key) || {}).feel || "",
