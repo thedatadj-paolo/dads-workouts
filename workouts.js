@@ -19,6 +19,7 @@
            tip: "Watch out for this",   <- optional
            level: "Harder",             <- optional yellow label
            weight: "15 kg",             <- optional, beats the one above
+           setup: "Seat on 4",          <- optional, machine settings
            image: "images/row.gif",     <- optional, replaces animation
            video: "https://...",        <- optional "Watch video" button
          },
@@ -48,6 +49,19 @@
    ============================================================ */
 
 const SITE_TITLE = "Dad's Workouts";
+
+/* How many workouts to aim for each week (Monday to Sunday). */
+const WEEKLY_GOAL = 3;
+
+/* When you change the workouts, change the name and write Dad a message.
+   He sees the message once, at the top of the app, until he taps "Got it".
+   Leave the message as "" to show nothing. For example:
+     name: "February plan",
+     message: "I added a third set to the leg press. Take it slow.",      */
+const PLAN = {
+  name: "January plan",
+  message: "",
+};
 
 const WORKOUTS = {
 

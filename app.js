@@ -8,6 +8,7 @@
   }
 
   document.title = SITE_TITLE;
+  const opened = Date.now();
   let frame = 0, lock = null;
 
   const svg = (id, t = .5, label = "") =>
@@ -19,6 +20,16 @@
   };
 
   const keys = Object.keys(WORKOUTS);
+  const plan = typeof PLAN === "undefined" ? { name: "", message: "" } : PLAN;
+  const goal = typeof WEEKLY_GOAL === "undefined" ? 0 : WEEKLY_GOAL;
+  const planId = `${plan.name}|${plan.message}`;
+  const FEELS = ["Easy", "Good", "Hard", "Something hurt"];
+
+  function week() {
+    if (!goal) return "";
+    const n = History.thisWeek();
+    return `<div class="week"><p><strong>${n >= goal ? `${n} workout${n === 1 ? "" : "s"} this week. Goal done!` : `${n} of ${goal} workouts this week`}</strong></p><div aria-hidden="true">${Array.from({ length: goal }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div></div>`;
+  }
   const times = n => n === 1 ? "once" : n === 2 ? "twice" : `${n} times`;
   const titleOf = key => WORKOUTS[key] ? WORKOUTS[key].title : key;
   const doneCount = (key, w) => { const did = History.did(key); return w.exercises.filter(ex => did[ex.name]).length; };
@@ -33,8 +44,9 @@
       : now ? `You did <strong>${esc(titleOf(now.k))}</strong> today. Next time, try <strong>${esc(titleOf(next))}</strong>.`
       : `You did <strong>${esc(titleOf(last.k))}</strong> ${last.d && History.when(last.d).match(/^\d|day$/) ? "" : "on "}${History.when(last.d)}. Try <strong>${esc(titleOf(next))}</strong> today.`;
     const badge = left > 0 ? "Keep going" : now ? "Next time" : "Suggested";
-    app.innerHTML = `<p class="site">${esc(SITE_TITLE)}</p><h1>What are we doing today?</h1>
+    app.innerHTML = `${plan.message && History.seen() !== planId ? `<div class="news"><h2>New: ${esc(plan.name)}</h2><p>${esc(plan.message)}</p><button class="btn" type="button" data-act="seen">Got it</button></div>` : ""}<div class="top-home"><div><p class="site">${esc(SITE_TITLE)}${plan.name ? `<br>${esc(plan.name)}` : ""}</p><h1>What are we doing today?</h1></div><img src="dad.webp" width="640" height="640" alt="Drawing of Dad flexing both arms"></div>
       ${hint ? `<p class="hint">${hint} Or pick any you like.</p>` : ""}
+      ${week()}
       <nav class="choices">${Object.entries(WORKOUTS).map(([key, w]) => {
         const e = History.last(key);
         return `
@@ -60,13 +72,15 @@
       <h2>Exercises</h2>
       ${keys.filter(k => History.count(k)).map(k => `<details class="tally" data-session="${k}"><summary>${esc(titleOf(k))}</summary><ul>${tally(k).map(([x, n]) => `<li><span>${esc(x)}</span><strong>${times(n)}</strong></li>`).join("")}</ul></details>`).join("")}
       <h2>Gym days</h2>
-      <ol class="days">${all.map((e, i) => `<li><div><strong>${esc(titleOf(e.k))}</strong> <span>${History.when(e.d)}</span><p>${Object.values(e.did).map(esc).join(", ")}</p></div><button type="button" data-act="remove" data-i="${i}" aria-label="Remove ${esc(titleOf(e.k))}, ${History.when(e.d)}">Remove</button></li>`).join("")}</ol>`
+      <ol class="days">${all.map((e, i) => `<li><div><strong>${esc(titleOf(e.k))}</strong> <span>${History.when(e.d)}</span><p>${Object.values(e.did).map(esc).join(", ")}</p>${e.feel ? `<p class="felt ${e.feel === "Something hurt" ? "hurt" : ""}">${e.feel === "Something hurt" ? e.feel : `Felt ${e.feel.toLowerCase()}`}</p>` : ""}${e.p && e.p !== plan.name ? `<p>${esc(e.p)}</p>` : ""}</div><button type="button" data-act="remove" data-i="${i}" aria-label="Remove ${esc(titleOf(e.k))}, ${History.when(e.d)}">Remove</button></li>`).join("")}</ol>`
       : `<p class="lede">Nothing here yet. Tap "Done" on each exercise and it will show up here.</p>`}`;
   }
 
   function summary() {
-    return [`${SITE_TITLE}`, ...keys.map(k => `${titleOf(k)}: ${History.count(k) ? times(History.count(k)) : "not yet"}`), "",
-      ...History.recent().slice(0, 10).map(e => `${e.d.split("-").reverse().join("/")} ${titleOf(e.k)}: ${Object.values(e.did).join(", ")}`)].join("\n");
+    const notes = History.notes();
+    return [`${SITE_TITLE}${plan.name ? `: ${plan.name}` : ""}`, ...(goal ? [`This week: ${History.thisWeek()} of ${goal}`] : []), "", ...keys.map(k => `${titleOf(k)}: ${History.count(k) ? times(History.count(k)) : "not yet"}`), "",
+      ...History.recent().slice(0, 10).map(e => `${e.d.split("-").reverse().join("/")} ${titleOf(e.k)}: ${Object.values(e.did).join(", ")}${e.feel ? ` (${e.feel})` : ""}`),
+      ...(notes.length ? ["", "Seat and weight notes", ...notes.map(([k, v]) => `${k}: ${v}`)] : [])].join("\n");
   }
 
   function routine(key, w) {
@@ -89,6 +103,14 @@
       <div class="bar"><div><a class="btn" href="#${key}/done">Finish</a></div></div>`;
   }
 
+  // His own seat and weight for one exercise, kept on this phone.
+  const mine = name => {
+    const note = History.note(name);
+    return note ? `<p><strong>My seat and weight:</strong> ${esc(note)}</p><button type="button" data-act="note" data-name="${esc(name)}">Change</button>`
+      : `<button type="button" data-act="note" data-name="${esc(name)}">Add my seat and weight</button>`;
+  };
+  const noteForm = name => `<form data-name="${esc(name)}"><label for="note">My seat and weight</label><input id="note" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="Seat 4, 15 kg" value="${esc(History.note(name))}"><button type="submit">Save</button></form>`;
+
   function exercise(key, w, n, pick) {
     const move = w.exercises[n - 1], opts = move.options || [];
     const at = opts[pick - 1] ? pick - 1 : 0, ex = { ...move, ...opts[at] }, last = n === w.exercises.length;
@@ -100,7 +122,9 @@
       ${opts.length > 1 ? `<p class="ask">Pick one</p><div class="picks">${opts.map((o, i) => `<a href="#${key}/${n}/${i + 1}" data-pick ${i === at ? `aria-current="true"` : ""}>${esc(o.label || o.name)}</a>`).join("")}</div>` : ""}
       ${opts.length ? `<h2>${esc(ex.name)}</h2>` : ""}${ex.level ? `<p class="level">${esc(ex.level)}</p>` : ""}
       <dl class="dose">${fact("Sets", ex.sets, 1)}${fact("Reps", ex.reps, 1)}${fact("Time", ex.time, 1)}${fact("Weight", ex.weight)}${fact("Rest", ex.rest)}</dl>
-      <div class="stage" style="margin-top:18px">${ex.image ? `<img src="${esc(ex.image)}" alt="How to do ${esc(ex.name)}">`
+      ${ex.setup ? `<p class="setup"><strong>Setup:</strong> ${esc(ex.setup)}</p>` : ""}
+      <div class="mine">${mine(ex.name)}</div>
+      <div class="stage" style="margin-top:14px">${ex.image ? `<img src="${esc(ex.image)}" alt="How to do ${esc(ex.name)}">`
         : animated ? `${svg(ex.demo, 0, "Moving diagram of " + ex.name)}<div class="under"><span class="cue"></span><button class="pause" type="button"></button></div>`
         : `<p class="none">No demo for this one yet.</p>`}</div>
       <ol class="steps">${(ex.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol>
@@ -125,10 +149,17 @@
     show(); set(playing);
   }
 
+  const afterFeel = f => f === "Something hurt" ? `<p class="sample">Rest it, and don't do that exercise again until you've talked to family or your doctor.</p><button class="btn plain" type="button" data-act="share">Send to family</button>`
+    : f ? `<p class="lede">Thanks, saved.</p>` : "";
+
   function done(key, w) {
     const did = Object.values(History.did(key)), next = History.suggest(keys);
     app.innerHTML = did.length
-      ? `<div class="done"><h1>Well done, Dad!</h1><p class="lede">That's ${esc(w.title)} ${times(History.count(key))} so far. Have some water and take it easy.</p>
+      ? `<div class="done"><img class="flag" src="flag.webp" width="640" height="640" alt="Drawing of a golf flag that says Dad"><h1>Well done, Dad!</h1><p class="lede">That's ${esc(w.title)} ${times(History.count(key))} so far. Have some water and take it easy.</p>
+        ${week()}
+        <h2>How did it feel?</h2>
+        <div class="feels">${FEELS.map(f => `<button type="button" data-act="feel" data-feel="${f}" aria-pressed="${History.feel(key) === f}">${f}</button>`).join("")}</div>
+        <div class="after" aria-live="polite">${afterFeel(History.feel(key))}</div>
         <ul class="did">${did.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
         <p>Next time, try <strong>${esc(titleOf(next))}</strong>.</p><a class="btn" href="#">Back to all workouts</a></div>`
       : `<div class="done"><h1>Nothing ticked yet</h1><p class="lede">Go back and tap what you did, so it gets counted.</p><a class="btn" href="#${key}">Back to ${esc(w.title)}</a><a class="btn plain" href="#">Back to all workouts</a></div>`;
@@ -163,11 +194,22 @@
     const b = e.target.closest("[data-act]");
     if (!b) return;
     const key = location.hash.slice(1).split("/")[0], { act, move, what, to } = b.dataset;
-    if (act === "done") { History.mark(key, move, what); location.hash = to; }
+    if (act === "done") { History.mark(key, move, what, plan.name); location.hash = to; }
+    if (act === "seen") { History.setSeen(planId); home(); }
+    if (act === "feel") {
+      const feel = b.dataset.feel;
+      History.setFeel(key, feel);
+      app.querySelectorAll("[data-feel]").forEach(x => x.setAttribute("aria-pressed", x.dataset.feel === feel));
+      app.querySelector(".after").innerHTML = afterFeel(feel);
+    }
+    if (act === "note") {
+      app.querySelector(".mine").innerHTML = noteForm(b.dataset.name);
+      app.querySelector("#note").focus();
+    }
     if (act === "undo") { History.unmark(key, move); route(); }
     if (act === "idea") {
       const on = b.getAttribute("aria-pressed") !== "true";
-      on ? History.mark(key, what, what) : History.unmark(key, what);
+      on ? History.mark(key, what, what, plan.name) : History.unmark(key, what);
       b.setAttribute("aria-pressed", on);
     }
     if (act === "remove") {
@@ -181,12 +223,22 @@
       } catch (err) { if (err.name !== "AbortError") b.textContent = "Couldn't send from this phone"; }
     }
   });
+  app.addEventListener("submit", e => {
+    e.preventDefault();
+    const name = e.target.dataset.name;
+    History.setNote(name, app.querySelector("#note").value.trim());
+    app.querySelector(".mine").innerHTML = mine(name);
+  });
   addEventListener("hashchange", route);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
     if (app.querySelector(".stage")) keepAwake(true);
-    else if (!location.hash.slice(1)) home(); // the day may have changed
+    else if (!location.hash.slice(1)) {
+      // Home screen apps can stay open for days, so look for a new plan after a while away.
+      if (Date.now() - opened > 30 * 60e3) location.reload(); else home();
+    }
   });
   route();
+  if (navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 })();
