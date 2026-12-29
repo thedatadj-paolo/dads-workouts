@@ -18,33 +18,81 @@
     return ex.sets ? `${ex.sets} ${ex.sets == 1 ? "set" : "sets"} of ${what}` : what;
   };
 
+  const keys = Object.keys(WORKOUTS);
+  const times = n => n === 1 ? "once" : n === 2 ? "twice" : `${n} times`;
+  const titleOf = key => WORKOUTS[key] ? WORKOUTS[key].title : key;
+  const doneCount = (key, w) => { const did = History.did(key); return w.exercises.filter(ex => did[ex.name]).length; };
+
   function home() {
+    const last = History.recent()[0], next = History.suggest(keys);
+    const now = last && last.d === (History.today(last.k) || {}).d ? last : null;
+    const w = now && WORKOUTS[now.k];
+    const left = w && w.exercises ? w.exercises.length - doneCount(now.k, w) : 0;
+    const pick = left > 0 ? now.k : next;
+    const hint = !last ? "" : left > 0 ? `You have ${left} left in <strong>${esc(w.title)}</strong> today.`
+      : now ? `You did <strong>${esc(titleOf(now.k))}</strong> today. Next time, try <strong>${esc(titleOf(next))}</strong>.`
+      : `You did <strong>${esc(titleOf(last.k))}</strong> ${last.d && History.when(last.d).match(/^\d|day$/) ? "" : "on "}${History.when(last.d)}. Try <strong>${esc(titleOf(next))}</strong> today.`;
+    const badge = left > 0 ? "Keep going" : now ? "Next time" : "Suggested";
     app.innerHTML = `<p class="site">${esc(SITE_TITLE)}</p><h1>What are we doing today?</h1>
-      <nav class="choices">${Object.entries(WORKOUTS).map(([key, w]) => `
-        <a class="choice" data-session="${key}" href="#${key}"><div><strong>${esc(w.title)}</strong><span>${esc(w.about)}</span></div>${thumb(w.demo ? w : w.exercises[0])}</a>`).join("")}
+      ${hint ? `<p class="hint">${hint} Or pick any you like.</p>` : ""}
+      <nav class="choices">${Object.entries(WORKOUTS).map(([key, w]) => {
+        const e = History.last(key);
+        return `
+        <a class="choice" data-session="${key}" href="#${key}"><div>${last && key === pick ? `<em>${badge}</em>` : ""}<strong>${esc(w.title)}</strong><span>${e ? `Last done ${History.when(e.d)}` : esc(w.about)}</span></div>${thumb(w.demo ? w : w.exercises[0])}</a>`;
+      }).join("")}
       </nav>
+      <a class="btn plain" href="#history">See what I've done</a>
       <p class="safety">Stop and tell someone if you feel chest pain, dizzy, or very short of breath.</p>`;
   }
 
+  function history() {
+    const all = History.recent();
+    const tally = key => {
+      const n = {};
+      all.filter(e => e.k === key).forEach(e => Object.values(e.did).forEach(x => n[x] = (n[x] || 0) + 1));
+      return Object.entries(n).sort((x, y) => y[1] - x[1]);
+    };
+    app.innerHTML = `<a class="back" href="#">Back to all workouts</a><h1>What I've done</h1>
+      ${History.isSaving() ? "" : `<p class="sample">This phone isn't saving your history. Private browsing may be on.</p>`}
+      ${all.length ? `
+      <dl class="totals">${keys.map(k => `<div data-session="${k}"><dt>${esc(titleOf(k))}</dt><dd>${History.count(k)}</dd></div>`).join("")}</dl>
+      <button class="btn" type="button" data-act="share">Send to family</button>
+      <h2>Exercises</h2>
+      ${keys.filter(k => History.count(k)).map(k => `<details class="tally" data-session="${k}"><summary>${esc(titleOf(k))}</summary><ul>${tally(k).map(([x, n]) => `<li><span>${esc(x)}</span><strong>${times(n)}</strong></li>`).join("")}</ul></details>`).join("")}
+      <h2>Gym days</h2>
+      <ol class="days">${all.map((e, i) => `<li><div><strong>${esc(titleOf(e.k))}</strong> <span>${History.when(e.d)}</span><p>${Object.values(e.did).map(esc).join(", ")}</p></div><button type="button" data-act="remove" data-i="${i}" aria-label="Remove ${esc(titleOf(e.k))}, ${History.when(e.d)}">Remove</button></li>`).join("")}</ol>`
+      : `<p class="lede">Nothing here yet. Tap "Done" on each exercise and it will show up here.</p>`}`;
+  }
+
+  function summary() {
+    return [`${SITE_TITLE}`, ...keys.map(k => `${titleOf(k)}: ${History.count(k) ? times(History.count(k)) : "not yet"}`), "",
+      ...History.recent().slice(0, 10).map(e => `${e.d.split("-").reverse().join("/")} ${titleOf(e.k)}: ${Object.values(e.did).join(", ")}`)].join("\n");
+  }
+
   function routine(key, w) {
+    const did = History.did(key), first = w.exercises.findIndex(ex => !did[ex.name]), begun = Object.keys(did).length > 0;
+    const pickOf = ex => { const i = (ex.options || []).findIndex(o => o.name === did[ex.name]); return i > 0 ? `/${i + 1}` : ""; };
     app.innerHTML = `<a class="back" href="#">Back to all workouts</a><h1>${esc(w.title)}</h1>
       <p class="lede">${esc(w.note || w.about)}</p>
       ${w.sample ? `<p class="sample">Example only. The real workout is coming soon.</p>` : ""}
       <ol class="list">${w.exercises.map((ex, i) => `
-        <li><a href="#${key}/${i + 1}">${thumb(ex)}<div><strong>${esc(ex.name)}</strong><span>${esc(amount({ ...ex, ...(ex.options || [])[0] }))}${(ex.options || []).length > 1 ? `<br>${ex.options.length} options` : ""}</span></div></a></li>`).join("")}
+        <li><a href="#${key}/${i + 1}${pickOf(ex)}">${thumb(ex)}<div><strong>${esc(ex.name)}</strong><span>${esc(amount({ ...ex, ...(ex.options || [])[0] }))}${(ex.options || []).length > 1 ? `<br>${ex.options.length} options` : ""}</span>${did[ex.name] ? `<b class="tick">Done: ${esc(did[ex.name])}</b>` : ""}</div></a></li>`).join("")}
       </ol>
-      <div class="bar"><div><a class="btn" href="#${key}/1">Start workout</a></div></div>`;
+      <div class="bar"><div>${first < 0 ? `<a class="btn" href="#${key}/done">All done</a>` : `<a class="btn" href="#${key}/${first + 1}">${begun ? "Keep going" : "Start workout"}</a>`}</div></div>`;
   }
 
-  function freestyle(w) {
+  function freestyle(key, w) {
+    const did = History.did(key);
     app.innerHTML = `<a class="back" href="#">Back to all workouts</a><h1>${esc(w.title)}</h1>
-      <p class="free">${esc(w.note)}</p><h2>Some ideas</h2>
-      <ul class="ideas">${w.ideas.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`;
+      <p class="free">${esc(w.note)}</p><h2>What did you do?</h2><p class="lede">Tap everything you did today.</p>
+      <div class="ideas">${[...w.ideas, "Something else"].map(x => `<button type="button" data-act="idea" data-what="${esc(x)}" aria-pressed="${!!did[x]}">${esc(x)}</button>`).join("")}</div>
+      <div class="bar"><div><a class="btn" href="#${key}/done">Finish</a></div></div>`;
   }
 
   function exercise(key, w, n, pick) {
     const move = w.exercises[n - 1], opts = move.options || [];
     const at = opts[pick - 1] ? pick - 1 : 0, ex = { ...move, ...opts[at] }, last = n === w.exercises.length;
+    const doneToday = History.did(key)[move.name] === ex.name, onward = `#${key}/${last ? "done" : n + 1}`;
     const fact = (label, value, big) => value ? `<div class="${big ? "big" : ""} ${String(value).length > 5 ? "words" : ""}"><dt>${label}</dt><dd>${esc(value)}</dd></div>` : "";
     const animated = !ex.image && Demos.has(ex.demo);
     app.innerHTML = `<div class="top"><a class="back" href="#${key}">See full list</a><span class="count">${n} of ${w.exercises.length}</span></div>
@@ -58,7 +106,9 @@
       <ol class="steps">${(ex.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol>
       ${ex.tip ? `<p class="tip"><strong>Remember:</strong> ${esc(ex.tip)}</p>` : ""}
       ${ex.video ? `<a class="btn plain video" href="${esc(ex.video)}" target="_blank" rel="noopener">Watch video</a>` : ""}
-      <div class="bar"><div>${n > 1 ? `<a class="btn plain" href="#${key}/${n - 1}">Previous</a>` : ""}<a class="btn" href="#${key}/${last ? "done" : n + 1}">${last ? "Finish" : "Next"}</a></div></div>`;
+      <div class="bar"><div>${doneToday
+        ? `<button class="btn plain" type="button" data-act="undo" data-move="${esc(move.name)}">Undo</button><a class="btn" href="${onward}">${last ? "Finish" : "Next"}</a>`
+        : `<a class="btn plain" href="${onward}">Skip</a><button class="btn" type="button" data-act="done" data-move="${esc(move.name)}" data-what="${esc(ex.name)}" data-to="${onward}">Done</button>`}</div></div>`;
     if (animated) play(ex.demo);
   }
 
@@ -75,8 +125,13 @@
     show(); set(playing);
   }
 
-  function done(w) {
-    app.innerHTML = `<div class="done"><h1>Well done, Dad!</h1><p class="lede">${esc(w.title)} is finished. Have some water and take it easy.</p><a class="btn" href="#">Back to all workouts</a></div>`;
+  function done(key, w) {
+    const did = Object.values(History.did(key)), next = History.suggest(keys);
+    app.innerHTML = did.length
+      ? `<div class="done"><h1>Well done, Dad!</h1><p class="lede">That's ${esc(w.title)} ${times(History.count(key))} so far. Have some water and take it easy.</p>
+        <ul class="did">${did.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+        <p>Next time, try <strong>${esc(titleOf(next))}</strong>.</p><a class="btn" href="#">Back to all workouts</a></div>`
+      : `<div class="done"><h1>Nothing ticked yet</h1><p class="lede">Go back and tap what you did, so it gets counted.</p><a class="btn" href="#${key}">Back to ${esc(w.title)}</a><a class="btn plain" href="#">Back to all workouts</a></div>`;
   }
 
   // Keep the phone screen on while following a workout, where supported.
@@ -93,7 +148,7 @@
     const w = Object.hasOwn(WORKOUTS, key) ? WORKOUTS[key] : null, n = Number(step);
     const inExercise = !!(w && w.exercises && w.exercises[n - 1]);
     if (w) document.body.dataset.session = key; else delete document.body.dataset.session;
-    if (!w) home(); else if (w.ideas) freestyle(w); else if (step === "done") done(w); else if (inExercise) exercise(key, w, n, Number(pick)); else routine(key, w);
+    if (key === "history") history(); else if (!w) home(); else if (step === "done") done(key, w); else if (w.ideas) freestyle(key, w); else if (inExercise) exercise(key, w, n, Number(pick)); else routine(key, w);
     app.classList.toggle("has-bar", !!app.querySelector(".bar"));
     keepAwake(inExercise);
     scrollTo(0, 0);
@@ -104,7 +159,34 @@
     const a = e.target.closest("[data-pick]");
     if (a) { e.preventDefault(); location.replace(a.getAttribute("href")); }
   });
+  app.addEventListener("click", async e => {
+    const b = e.target.closest("[data-act]");
+    if (!b) return;
+    const key = location.hash.slice(1).split("/")[0], { act, move, what, to } = b.dataset;
+    if (act === "done") { History.mark(key, move, what); location.hash = to; }
+    if (act === "undo") { History.unmark(key, move); route(); }
+    if (act === "idea") {
+      const on = b.getAttribute("aria-pressed") !== "true";
+      on ? History.mark(key, what, what) : History.unmark(key, what);
+      b.setAttribute("aria-pressed", on);
+    }
+    if (act === "remove") {
+      if (b.classList.contains("sure")) { History.remove(History.recent()[b.dataset.i]); history(); }
+      else { b.classList.add("sure"); b.textContent = "Tap again"; }
+    }
+    if (act === "share") {
+      try {
+        if (navigator.share) await navigator.share({ text: summary() });
+        else { await navigator.clipboard.writeText(summary()); b.textContent = "Copied. Paste it in a message"; }
+      } catch (err) { if (err.name !== "AbortError") b.textContent = "Couldn't send from this phone"; }
+    }
+  });
   addEventListener("hashchange", route);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && app.querySelector(".stage")) keepAwake(true); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    if (app.querySelector(".stage")) keepAwake(true);
+    else if (!location.hash.slice(1)) home(); // the day may have changed
+  });
   route();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 })();

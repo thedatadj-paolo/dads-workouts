@@ -18,3 +18,9 @@ Open `workouts.js` on GitHub, click the pencil, edit, and commit.
 The site updates within a few minutes. Instructions are at the top of that file.
 
 You can link straight to a session: add `#upper`, `#lower` or `#freestyle` to the address.
+
+## History
+
+Tapping "Done" saves what was done in that phone's browser only. Nothing is sent online.
+The home page suggests whichever workout was done longest ago. "Send to family" shares a summary.
+Clearing the browser's data, or changing phones, clears the history.
